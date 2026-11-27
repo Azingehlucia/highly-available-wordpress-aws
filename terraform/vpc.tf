@@ -149,3 +149,46 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
+# --------------------------------------------------
+# PRIVATE APPLICATION ROUTE TABLES
+# --------------------------------------------------
+
+resource "aws_route_table" "private_app" {
+  for_each = aws_subnet.private_app
+
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name = "${var.project_name}-${each.key}-private-app-rt"
+    Tier = "Private-Application"
+  }
+}
+
+resource "aws_route_table_association" "private_app" {
+  for_each = aws_subnet.private_app
+
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.private_app[each.key].id
+}
+
+# --------------------------------------------------
+# PRIVATE DATABASE ROUTE TABLES
+# --------------------------------------------------
+
+resource "aws_route_table" "private_db" {
+  for_each = aws_subnet.private_db
+
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name = "${var.project_name}-${each.key}-private-db-rt"
+    Tier = "Private-Database"
+  }
+}
+
+resource "aws_route_table_association" "private_db" {
+  for_each = aws_subnet.private_db
+
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.private_db[each.key].id
+}

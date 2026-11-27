@@ -22,3 +22,6 @@ Thumbs.db
 .env.*
 *credentials*.csv
 *accessKeys*.csv
+
+# WordPress configuration and secrets
+**/wp-config.php

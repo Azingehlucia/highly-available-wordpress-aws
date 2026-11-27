@@ -1,24 +1,24 @@
 # Terraform
-.terraform/
+**/.terraform/*
 *.tfstate
 *.tfstate.*
-*.tfvars
 *.tfplan
 crash.log
-override.tf
-override.tf.json
-*_override.tf
-*_override.tf.json
+crash.*.log
+*.tfvars
+!terraform/terraform.tfvars.example
 
-# Secrets and credentials
+# Credentials and secrets
 .env
-.env.*
-!.env.example
 *.pem
 *.key
+.aws/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Additional secrets
+.env.*
 *credentials*.csv
 *accessKeys*.csv
-
-# Backups
-*.tar.gz
-*.zip

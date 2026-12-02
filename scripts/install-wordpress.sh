@@ -7,6 +7,7 @@ apt-get update
 # Install Apache, PHP and EFS mounting tools
 apt-get install -y \
   apache2 \
+  awscli \
   php \
   php-mysql \
   php-curl \
@@ -18,6 +19,11 @@ apt-get install -y \
   nfs-common \
   curl \
   tar
+# Install Amazon EFS mount helper
+curl -fsSL https://amazon-efs-utils.aws.com/efs-utils-installer.sh | sudo sh -s -- --install
+
+# Verify EFS mount helper
+mount.efs --version
 
 # Download WordPress
 curl -fsSL https://wordpress.org/latest.tar.gz -o /tmp/wordpress.tar.gz

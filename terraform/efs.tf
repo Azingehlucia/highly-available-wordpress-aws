@@ -46,3 +46,31 @@ resource "aws_efs_mount_target" "wordpress" {
   subnet_id       = each.value.id
   security_groups = [aws_security_group.efs.id]
 }
+
+
+# --------------------------------------------------
+# EFS ACCESS POINT FOR WORDPRESS UPLOADS
+# --------------------------------------------------
+
+resource "aws_efs_access_point" "wordpress" {
+  file_system_id = aws_efs_file_system.wordpress.id
+
+  posix_user {
+    uid = 33
+    gid = 33
+  }
+
+  root_directory {
+    path = "/wordpress/uploads"
+
+    creation_info {
+      owner_uid   = 33
+      owner_gid   = 33
+      permissions = "0755"
+    }
+  }
+
+  tags = {
+    Name = "${var.project_name}-uploads"
+  }
+}

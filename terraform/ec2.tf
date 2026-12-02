@@ -4,6 +4,9 @@
 # --------------------------------------------------
 
 resource "aws_launch_template" "wordpress" {
+  depends_on = [
+    aws_iam_role_policy.wordpress_ssm
+  ]
   name_prefix   = "${var.project_name}-wordpress-"
   image_id      = var.wordpress_ami_id
   instance_type = var.instance_type
@@ -11,6 +14,20 @@ resource "aws_launch_template" "wordpress" {
   vpc_security_group_ids = [
     aws_security_group.wordpress.id
   ]
+  iam_instance_profile {
+    name = aws_iam_instance_profile.wordpress.name
+  }
+
+  user_data = base64encode(templatefile("${path.module}/../scripts/wordpress-user-data.sh.tftpl", {
+    aws_region            = var.aws_region
+    project_name          = var.project_name
+    db_host               = aws_db_instance.wordpress.address
+    db_name               = var.db_name
+    db_username           = var.db_username
+    db_password_parameter = aws_ssm_parameter.wordpress_db_password.name
+    efs_file_system_id    = aws_efs_file_system.wordpress.id
+    efs_access_point_id   = aws_efs_access_point.wordpress.id
+  }))
 
   # Require IMDSv2 for improved instance metadata security
   metadata_options {

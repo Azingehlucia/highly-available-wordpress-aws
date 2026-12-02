@@ -1,0 +1,105 @@
+#!/bin/bash
+set -euo pipefail
+
+# Variables supplied by Terraform
+AWS_REGION="${aws_region}"
+DB_HOST="${db_host}"
+DB_NAME="${db_name}"
+DB_USER="${db_username}"
+DB_PASSWORD_PARAMETER="${db_password_parameter}"
+EFS_FILE_SYSTEM_ID="${efs_file_system_id}"
+EFS_ACCESS_POINT_ID="${efs_access_point_id}"
+
+# Retrieve database password from SSM
+DB_PASSWORD=$(aws ssm get-parameter \
+  --name "$DB_PASSWORD_PARAMETER" \
+  --with-decryption \
+  --region "$AWS_REGION" \
+  --query "Parameter.Value" \
+  --output text)
+
+# Retrieve shared WordPress authentication keys from SSM
+AUTH_SALTS_PARAMETER="/${project_name}/wordpress/auth-salts"
+
+AUTH_SALTS=$(aws ssm get-parameter \
+  --name "$AUTH_SALTS_PARAMETER" \
+  --with-decryption \
+  --region "$AWS_REGION" \
+  --query "Parameter.Value" \
+  --output text)
+
+AUTH_SALTS_B64=$(printf '%s' "$AUTH_SALTS" | base64 -w0)
+
+# Encode database credentials safely for PHP
+DB_PASSWORD_B64=$(printf '%s' "$DB_PASSWORD" | base64 -w0)
+DB_NAME_B64=$(printf '%s' "$DB_NAME" | base64 -w0)
+DB_USER_B64=$(printf '%s' "$DB_USER" | base64 -w0)
+DB_HOST_B64=$(printf '%s' "$DB_HOST" | base64 -w0)
+
+# Wait for RDS to become available
+DB_READY=false
+
+for attempt in {1..30}; do
+  if timeout 5 bash -c "</dev/tcp/$DB_HOST/3306" 2>/dev/null; then
+    DB_READY=true
+    break
+  fi
+  sleep 10
+done
+
+if [ "$DB_READY" != true ]; then
+  echo "ERROR: Database did not become available."
+  exit 1
+fi
+
+# Create WordPress uploads directory
+mkdir -p /var/www/html/wp-content/uploads
+
+# Mount shared EFS storage
+mount -t efs \
+  -o tls,accesspoint="$EFS_ACCESS_POINT_ID" \
+  "$EFS_FILE_SYSTEM_ID":/ \
+  /var/www/html/wp-content/uploads
+
+# Persist EFS mount across reboots
+echo "$EFS_FILE_SYSTEM_ID:/ /var/www/html/wp-content/uploads efs _netdev,tls,accesspoint=$EFS_ACCESS_POINT_ID 0 0" >> /etc/fstab
+
+# Generate WordPress configuration
+cat > /var/www/html/wp-config.php <<EOF
+<?php
+define('DB_NAME', base64_decode('$DB_NAME_B64'));
+define('DB_USER', base64_decode('$DB_USER_B64'));
+define('DB_PASSWORD', base64_decode('$DB_PASSWORD_B64'));
+define('DB_HOST', base64_decode('$DB_HOST_B64'));
+define('DB_CHARSET', 'utf8mb4');
+define('DB_COLLATE', '');
+
+\$wp_auth_salts = json_decode(base64_decode('$AUTH_SALTS_B64'), true);
+
+define('AUTH_KEY', \$wp_auth_salts['AUTH_KEY']);
+define('SECURE_AUTH_KEY', \$wp_auth_salts['SECURE_AUTH_KEY']);
+define('LOGGED_IN_KEY', \$wp_auth_salts['LOGGED_IN_KEY']);
+define('NONCE_KEY', \$wp_auth_salts['NONCE_KEY']);
+define('AUTH_SALT', \$wp_auth_salts['AUTH_SALT']);
+define('SECURE_AUTH_SALT', \$wp_auth_salts['SECURE_AUTH_SALT']);
+define('LOGGED_IN_SALT', \$wp_auth_salts['LOGGED_IN_SALT']);
+define('NONCE_SALT', \$wp_auth_salts['NONCE_SALT']);
+
+\$table_prefix = 'wp_';
+define('WP_DEBUG', false);
+
+if (!defined('ABSPATH')) {
+    define('ABSPATH', __DIR__ . '/');
+}
+
+require_once ABSPATH . 'wp-settings.php';
+EOF
+
+# Set WordPress permissions
+chown -R www-data:www-data /var/www/html
+chmod 640 /var/www/html/wp-config.php
+
+# Restart Apache
+systemctl restart apache2
+
+echo "WordPress startup configuration completed."

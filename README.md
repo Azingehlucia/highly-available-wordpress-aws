@@ -48,7 +48,55 @@ The design avoids a custom domain and Route 53 dependency.
 
 ## Architecture Diagram
 
-The AWS architecture is documented as a proposed design. The infrastructure has not been deployed or tested in AWS.
+The following diagram illustrates the proposed AWS architecture. It represents the intended infrastructure design and has not been deployed or tested in AWS.
+
+```mermaid
+flowchart TB
+    Internet((Internet)) --> ALB
+
+    subgraph AWS["AWS Cloud"]
+        subgraph VPC["Amazon VPC"]
+            ALB["Application Load Balancer"]
+
+            subgraph AZA["Availability Zone A"]
+                EC2A["WordPress EC2 Instance A"]
+                EFSA["EFS Mount Target A"]
+            end
+
+            subgraph AZB["Availability Zone B"]
+                EC2B["WordPress EC2 Instance B"]
+                EFSB["EFS Mount Target B"]
+            end
+
+            subgraph Storage["Shared and Database Services"]
+                EFS[("Amazon EFS<br/>Shared WordPress Uploads")]
+                RDS[("Amazon RDS MySQL<br/>Multi-AZ")]
+            end
+
+                                    VPCE["SSM VPC Interface Endpoint"]
+        end
+
+        SSM["Systems Manager Parameter Store"]
+    end
+
+    ALB --> EC2A
+    ALB --> EC2B
+
+    EC2A --> EFSA
+    EC2B --> EFSB
+    EFSA --> EFS
+    EFSB --> EFS
+
+    EC2A --> RDS
+    EC2B --> RDS
+
+    EC2A --> VPCE
+    EC2B --> VPCE
+    VPCE --> SSM
+
+    classDef proposed stroke-dasharray: 5 5
+    class ALB,EC2A,EC2B,EFSA,EFSB,EFS,RDS,SSM,VPCE proposed
+```
 
 ## Local Application
 

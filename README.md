@@ -1,46 +1,94 @@
 # Highly Available WordPress on AWS
 
-A Cloud and DevOps portfolio project demonstrating how to containerise WordPress, configure a reverse proxy, manage infrastructure as code, and design an AWS architecture for high availability.
+A Cloud and DevOps portfolio project demonstrating Infrastructure as Code, configuration management, containerisation, automation, security and high-availability architecture using AWS, Terraform, Packer and Docker.
 
 ## Project Overview
 
-This project combines a local Docker-based WordPress environment with Terraform configuration for a proposed AWS deployment architecture.
+This project demonstrates the design of a highly available WordPress hosting environment on AWS, alongside a locally running Docker-based WordPress application.
 
-The local application uses:
-- **WordPress** – content management application.
-- **MariaDB** – relational database.
-- **Nginx** – reverse proxy.
-- **Docker Compose** – container orchestration for local development.
-- **Terraform** – Infrastructure as Code for AWS resources.
+The solution is designed to support multiple WordPress application servers, shared file storage, a highly available database tier and load balancing.
 
-## Homepage Screenshot
+**Project status:** Local application implemented. AWS infrastructure configured using Terraform and Packer but intentionally not deployed. This project is maintained with a zero-spend constraint.
+
+## Technologies Used
+
+| Technology | Purpose |
+|---|---|
+| AWS | Proposed cloud infrastructure |
+| Terraform | Infrastructure as Code |
+| Packer | Automated WordPress AMI preparation |
+| Docker | Application containerisation |
+| Docker Compose | Local application orchestration |
+| WordPress | Content management system |
+| MariaDB | Local relational database |
+| Amazon RDS | Proposed managed database |
+| Amazon EFS | Proposed shared WordPress storage |
+| Application Load Balancer | Proposed application traffic distribution |
+| AWS Systems Manager Parameter Store | Proposed secure parameter storage |
+| AWS IAM | Identity and access management |
+| Nginx | Reverse proxy |
+| Linux / Bash | Administration and automation |
+| Git / GitHub | Version control |
+
+## Architecture Design
+
+The proposed AWS architecture includes:
+
+- **Amazon VPC:** Isolated network environment.
+- **Public subnets:** Host the Application Load Balancer across two Availability Zones.
+- **Private application subnets:** Host WordPress EC2 instances managed by an Auto Scaling Group.
+- **Private database subnets:** Host Amazon RDS MySQL configured for Multi-AZ availability.
+- **Application Load Balancer:** Distributes incoming HTTP traffic between application instances.
+- **Amazon EFS:** Provides shared storage for WordPress uploads.
+- **AWS Systems Manager Parameter Store:** Stores database credentials and shared WordPress authentication keys as encrypted parameters.
+- **AWS IAM:** Provides EC2 instances with permissions to retrieve required parameters.
+- **VPC endpoints:** Support private access to Systems Manager without a NAT gateway.
+
+The design avoids a custom domain and Route 53 dependency.
+
+## Architecture Diagram
+
+The AWS architecture is documented as a proposed design. The infrastructure has not been deployed or tested in AWS.
+
+## Local Application
+
+The local environment uses Docker Compose to run:
+
+- WordPress application.
+- MariaDB database.
+- Nginx reverse proxy.
+
+A WordPress homepage and supporting project pages are included.
+
+### Homepage Screenshot
 
 ![WordPress homepage](docs/homepage.png)
-
-## Architecture
-
-The project is designed around an AWS architecture using:
-- Amazon VPC
-- Public and private subnets across Availability Zones
-- Application Load Balancer
-- Security groups
-- Private application and database tiers
-
-See the `terraform/` directory for the infrastructure configuration.
 
 ## Project Structure
 
 ```text
 highly-available-wordpress/
-├── .github/
-├── docker/
-│   ├── nginx/
-│   └── wordpress/
 ├── docs/
 │   └── homepage.png
-├── monitoring/
+├── packer/
+│   └── wordpress.pkr.hcl
 ├── scripts/
+│   ├── install-wordpress.sh
+│   └── wordpress-user-data.sh.tftpl
 ├── terraform/
+│   ├── alb.tf
+│   ├── ec2.tf
+│   ├── efs.tf
+│   ├── iam.tf
+│   ├── main.tf
+│   ├── outputs.tf
+│   ├── providers.tf
+│   ├── rds.tf
+│   ├── secrets.tf
+│   ├── security-groups.tf
+│   ├── variables.tf
+│   ├── vpc.tf
+│   └── vpc-endpoints.tf
 ├── docker-compose.yml
 ├── .gitignore
 └── README.md
@@ -49,58 +97,114 @@ highly-available-wordpress/
 ## Run Locally
 
 ### Prerequisites
+
 - Docker Engine
 - Docker Compose v2
 - Git
 
-### Start the application
+### 1. Clone the repository
 
-1. Clone the repository:
+```bash
+git clone https://github.com/Azingehlucia/highly-available-wordpress-aws.git
 
-   ```bash
-   git clone https://github.com/Azingehlucia/highly-available-wordpress-aws.git
-   cd highly-available-wordpress-aws
-   ```
+cd highly-available-wordpress-aws
+```
 
-2. Create a `.env` file containing the required database environment variables:
+### 2. Configure environment variables
 
-   ```text
-   DB_NAME=wordpress
-   DB_USER=wordpressuser
-   DB_PASSWORD=replace_with_a_secure_password
-   DB_ROOT_PASSWORD=replace_with_a_secure_root_password
-   ```
+Create a local `.env` file containing:
 
-3. Start the containers:
+```env
+DB_NAME=wordpress
+DB_USER=wordpressuser
+DB_PASSWORD=replace_with_a_secure_password
+DB_ROOT_PASSWORD=replace_with_a_secure_root_password
+```
 
-   ```bash
-   docker compose up -d
-   ```
+Use your own secure local passwords. Never commit `.env` to GitHub.
 
-4. Open WordPress in your browser:
+### 3. Start the application
 
-   http://localhost:8080
+```bash
+docker compose up -d
+```
 
-### Stop the application
+### 4. Open WordPress
+
+Visit:
+
+http://localhost:8080
+
+### 5. Stop the application
 
 ```bash
 docker compose down
 ```
 
-## Important Project Scope
+## Infrastructure Validation
 
-The WordPress application currently runs locally using Docker Compose. The AWS infrastructure is represented by Terraform configuration and is not currently a fully deployed, production-ready high-availability WordPress environment.
+The Terraform configuration has been checked locally using:
 
-No custom domain or Route 53 configuration is required for the local demonstration.
+```bash
+terraform -chdir=terraform fmt
+
+terraform -chdir=terraform validate
+```
+
+The Packer configuration has been checked using:
+
+```bash
+packer validate packer/wordpress.pkr.hcl
+```
+
+The shell scripts have been syntax-checked using:
+
+```bash
+bash -n scripts/install-wordpress.sh
+
+bash -n scripts/wordpress-user-data.sh.tftpl
+```
+
+These checks do not deploy AWS infrastructure.
+
+## Security Considerations
+
+The project incorporates several security practices:
+
+- Private application and database subnets.
+- Security groups restricting traffic between tiers.
+- IAM roles and least-privilege parameter access.
+- Encrypted Systems Manager SecureString parameters.
+- Encrypted EFS storage.
+- IMDSv2 required for EC2 instances.
+- Sensitive local files excluded through `.gitignore`.
+- No hardcoded AWS access keys in application scripts.
+
+Terraform state and variable files are kept out of the public repository because they may contain sensitive information.
+
+## Cost Considerations
+
+This project is maintained under a zero-spend constraint.
+
+The AWS architecture is a design and configuration exercise, not a deployed service. AWS deployment, Packer AMI builds and other potentially billable cloud operations are intentionally excluded.
+
+Local Docker development and configuration validation are used to demonstrate practical skills without provisioning paid AWS infrastructure.
 
 ## Skills Demonstrated
 
-- AWS infrastructure concepts
-- Terraform / Infrastructure as Code
-- Docker and Docker Compose
-- Linux administration
-- Nginx reverse proxy configuration
-- WordPress deployment
-- MariaDB database integration
-- Git and GitHub version control
-- Technical documentation
+- AWS architecture and high availability design.
+- Terraform Infrastructure as Code.
+- Packer image automation.
+- Docker and Docker Compose.
+- Linux administration.
+- Bash scripting.
+- WordPress and MariaDB configuration.
+- Nginx reverse proxy.
+- AWS IAM and security design.
+- Systems Manager Parameter Store.
+- Git and GitHub.
+- Technical documentation.
+
+## Repository
+
+GitHub: https://github.com/Azingehlucia/highly-available-wordpress-aws

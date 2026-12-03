@@ -101,5 +101,37 @@ chmod 640 /var/www/html/wp-config.php
 
 # Restart Apache
 systemctl restart apache2
+# Configure daily WordPress backups
+echo "AWS_REGION=${aws_region}" > /etc/wordpress-backup.conf
+echo "DB_HOST=${db_host}" >> /etc/wordpress-backup.conf
+echo "DB_NAME=${db_name}" >> /etc/wordpress-backup.conf
+echo "DB_USER=${db_username}" >> /etc/wordpress-backup.conf
+echo "DB_PASSWORD_PARAMETER=${db_password_parameter}" >> /etc/wordpress-backup.conf
+echo "BACKUP_BUCKET=${backup_bucket}" >> /etc/wordpress-backup.conf
 
+chmod 600 /etc/wordpress-backup.conf
+
+# Install backup script
+echo '${backup_script_b64}' | base64 -d > /usr/local/bin/wordpress-backup.sh
+chmod 700 /usr/local/bin/wordpress-backup.sh
+
+# Schedule backups daily at 02:00 UTC
+cat > /etc/cron.d/wordpress-backup <<'CRON'
+0 2 * * * root /usr/local/bin/wordpress-backup.sh >> /var/log/wordpress-backup.log 2>&1
+CRON
+
+chmod 644 /etc/cron.d/wordpress-backup
+systemctl enable cron
+systemctl restart cron
+# Configure and start CloudWatch Agent
+mkdir -p /opt/aws/amazon-cloudwatch-agent/etc
+
+echo '${cloudwatch_config_b64}' | base64 -d \
+  > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config \
+  -m ec2 \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json \
+  -s
 echo "WordPress startup configuration completed."

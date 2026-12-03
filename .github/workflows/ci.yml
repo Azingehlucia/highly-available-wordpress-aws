@@ -1,0 +1,52 @@
+
+name: WordPress Infrastructure CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validate project
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform format
+        run: terraform fmt -check -recursive terraform
+
+      - name: Terraform initialise
+        run: terraform -chdir=terraform init -backend=false
+
+      - name: Terraform validate
+        run: terraform -chdir=terraform validate
+
+      - name: Set up Packer
+        uses: hashicorp/setup-packer@v3.4.0
+
+      - name: Packer format
+        run: packer fmt -check packer/wordpress.pkr.hcl
+
+      - name: Packer initialise
+        run: packer init packer/wordpress.pkr.hcl
+
+      - name: Packer validate
+        run: packer validate packer/wordpress.pkr.hcl
+
+      - name: Check Bash scripts
+        run: |
+          bash -n scripts/install-wordpress.sh
+          bash -n scripts/backup.sh
+
+      - name: Validate CloudWatch JSON
+        run: python3 -m json.tool cloudwatch/amazon-cloudwatch-agent.json > /dev/null
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet

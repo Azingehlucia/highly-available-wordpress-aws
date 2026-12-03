@@ -5,43 +5,44 @@
 
 locals {
   availability_zones = [
-    "eu-west-2a",
-    "eu-west-2b"
+    "us-east-1a",
+    "us-east-1b"
   ]
 
   public_subnets = {
     public_a = {
       cidr = "10.20.1.0/24"
-      az   = "eu-west-2a"
+      az   = "us-east-1a"
     }
     public_b = {
       cidr = "10.20.2.0/24"
-      az   = "eu-west-2b"
+      az   = "us-east-1b"
     }
   }
 
   private_app_subnets = {
     app_a = {
       cidr = "10.20.11.0/24"
-      az   = "eu-west-2a"
+      az   = "us-east-1a"
     }
     app_b = {
       cidr = "10.20.12.0/24"
-      az   = "eu-west-2b"
+      az   = "us-east-1b"
     }
   }
 
   private_db_subnets = {
     db_a = {
       cidr = "10.20.21.0/24"
-      az   = "eu-west-2a"
+      az   = "us-east-1a"
     }
     db_b = {
       cidr = "10.20.22.0/24"
-      az   = "eu-west-2b"
+      az   = "us-east-1b"
     }
   }
 }
+
 
 # --------------------------------------------------
 # VPC

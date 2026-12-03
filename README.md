@@ -256,3 +256,78 @@ Local Docker development and configuration validation are used to demonstrate pr
 ## Repository
 
 GitHub: https://github.com/Azingehlucia/highly-available-wordpress-aws
+
+## CI/CD Pipeline
+
+GitHub Actions provides automated validation on pushes to the main branch and pull requests.
+
+The workflow (`.github/workflows/ci.yml`) checks:
+
+- Terraform formatting and configuration validity.
+- Packer formatting and configuration validity.
+- Bash script syntax.
+- CloudWatch Agent JSON configuration.
+- Docker Compose configuration.
+
+The pipeline performs validation only. It does not deploy infrastructure or require AWS credentials.
+
+## Backup and Recovery
+
+The project includes an automated WordPress backup script (`scripts/backup.sh`).
+
+The intended AWS backup process:
+
+- Retrieves database credentials securely from Systems Manager Parameter Store.
+- Creates a compressed WordPress files archive.
+- Creates a compressed MySQL database dump.
+- Uploads both archives to a private S3 backup bucket.
+- Uses S3 versioning and lifecycle configuration to retain backup versions for 30 days.
+
+The EC2 startup configuration installs the backup script and schedules it to run daily.
+
+**Recovery considerations:**
+
+1. Restore the WordPress files archive to the application filesystem.
+2. Restore the database dump into the WordPress database.
+3. Reconnect the application to the shared EFS uploads directory.
+4. Verify WordPress configuration and application health.
+
+A full AWS restore exercise has not been performed. Recovery time (RTO) and recovery point (RPO) targets remain to be established through testing.
+
+## Monitoring and Logging
+
+The project includes Amazon CloudWatch monitoring configuration.
+
+Configured monitoring includes:
+
+- EC2 CPU utilisation, memory utilisation and disk utilisation metrics.
+- Apache access and error log collection.
+- WordPress backup log collection.
+- EC2 high CPU alarm.
+- RDS high CPU alarm.
+- Application Load Balancer target 5XX error alarm.
+- 30-day retention for the configured CloudWatch log groups.
+
+These are infrastructure configurations and have not been verified against a deployed AWS environment.
+
+## Operational Considerations
+
+Before a real production deployment:
+
+- Configure HTTPS and an SSL certificate.
+- Establish a custom domain if required.
+- Test database failover and application instance replacement.
+- Perform a backup restoration test.
+- Verify CloudWatch metrics, logs and alarms.
+- Define and test RTO and RPO objectives.
+- Review AWS permissions, security groups and estimated running costs.
+
+Route 53 and custom-domain configuration are intentionally deferred because this project currently uses no custom domain.
+
+## Project Limitations
+
+This portfolio project demonstrates local application operation and cloud infrastructure configuration.
+
+The AWS architecture has not been deployed as a complete environment. Consequently, AWS high availability, failover, load handling, backup restoration and monitoring behaviour have not been demonstrated through live cloud testing.
+
+The local WordPress application has been tested through Docker Compose and returned HTTP 200 from the local Nginx endpoint.

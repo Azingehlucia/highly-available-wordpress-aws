@@ -5,7 +5,9 @@
 
 resource "aws_launch_template" "wordpress" {
   depends_on = [
-    aws_iam_role_policy.wordpress_ssm
+    aws_iam_role_policy.wordpress_ssm,
+    aws_iam_role_policy.wordpress_s3_backups,
+    aws_iam_role_policy.wordpress_cloudwatch
   ]
   name_prefix   = "${var.project_name}-wordpress-"
   image_id      = var.wordpress_ami_id
@@ -27,7 +29,12 @@ resource "aws_launch_template" "wordpress" {
     db_password_parameter = aws_ssm_parameter.wordpress_db_password.name
     efs_file_system_id    = aws_efs_file_system.wordpress.id
     efs_access_point_id   = aws_efs_access_point.wordpress.id
+    backup_bucket         = aws_s3_bucket.wordpress_backups.bucket
+    backup_script_b64     = filebase64("${path.module}/../scripts/backup.sh")
+    cloudwatch_config_b64 = filebase64("${path.module}/../cloudwatch/amazon-cloudwatch-agent.json")
   }))
+
+
 
   # Require IMDSv2 for improved instance metadata security
   metadata_options {

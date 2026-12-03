@@ -60,3 +60,64 @@ resource "aws_iam_instance_profile" "wordpress" {
   name = "${var.project_name}-wordpress-profile"
   role = aws_iam_role.wordpress.name
 }
+
+# ALLOW WORDPRESS INSTANCES TO MANAGE BACKUP OBJECTS IN S3
+resource "aws_iam_role_policy" "wordpress_s3_backups" {
+  name = "${var.project_name}-s3-backup-policy"
+  role = aws_iam_role.wordpress.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.wordpress_backups.arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:PutObject",
+          "s3:GetObject",
+          "s3:AbortMultipartUpload",
+          "s3:ListMultipartUploadParts"
+        ]
+        Resource = "${aws_s3_bucket.wordpress_backups.arn}/*"
+      }
+    ]
+  })
+}
+# ALLOW WORDPRESS INSTANCES TO PUBLISH CLOUDWATCH METRICS AND LOGS
+resource "aws_iam_role_policy" "wordpress_cloudwatch" {
+  name = "${var.project_name}-cloudwatch-policy"
+  role = aws_iam_role.wordpress.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "cloudwatch:PutMetricData"
+        ]
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "cloudwatch:namespace" = "HighlyAvailableWordPress"
+          }
+        }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogStream",
+          "logs:PutLogEvents",
+          "logs:DescribeLogStreams"
+        ]
+        Resource = "arn:aws:logs:${var.aws_region}:*:log-group:/highly-available-wordpress/*:*"
+      }
+    ]
+  })
+}
